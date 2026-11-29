@@ -80,6 +80,18 @@ bunx serve out     # or any static file server
 
 يمكن وضع المجلد `out/` كما هو على أي استضافة ثابتة. كل صفحة تحمل سياسة Content-Security-Policy الخاصة بها في وسم `<meta>`، فيظل قفل الشبكة يعمل حتى دون ترويسات HTTP الخاصة بنا. وللحصول على الحماية نفسها التي يوفرها cachety.com، اضبط أيضًا الترويسات الموجودة في `out/_headers`. انظر [docs/deploy.md](docs/deploy.md) لـ Cloudflare Pages وGitHub Pages وخوادم أخرى.
 
+### باستخدام Docker
+
+لتشغيل Cachety على جهازك، دون تثبيت أي شيء سوى Docker:
+
+```sh
+docker run --rm -p 127.0.0.1:8000:8080 ghcr.io/cachety/cachety
+```
+
+ثم افتح http://localhost:8000. ستحصل على أحدث نسخة من `main`، وهي الشيفرة نفسها المنشورة على cachety.com؛ أما الإصدارات المنشورة فتجدها في [صفحة الحزمة](https://github.com/cachety/cachety/pkgs/container/cachety). ولبناء الصورة بنفسك: `docker build -t cachety .`
+
+هذه الصورة مخصّصة للاستخدام المحلي: يُبقيها `127.0.0.1` بعيدة عن شبكتك. وهي ترسل ترويسات الأمان الثابتة (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Cross-Origin-Opener-Policy`)، لكنها لا ترسل ترويسة Content-Security-Policy ولا HSTS: تبقى سياسة CSP الموجودة في وسم `<meta>` في كل صفحة محافظةً على القفل الشبكي. ولإتاحة Cachety للعموم، ضعها خلف وكيل عكسي HTTPS خاص بك واضبط الترويسات الموجودة في `out/_headers`.
+
 ## أضف أداة Cachety إلى موقعك (الشركاء)
 
 مكاتب العقارات ومنصات الموارد البشرية والجمعيات: يمكن للمواقع المعتمدة عرض الأداة كاملة داخل صفحاتها، ليضيف من يرسل إليها مستنداته العلامة المائية في المكان نفسه.

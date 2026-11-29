@@ -18,11 +18,13 @@ Cachety is a static export (`out/`). It can be hosted anywhere that serves files
 
 `.github/workflows/ci.yml` runs on every push and pull request:
 
-1. `test` job: dependency audit, unit tests, static export, export security tests, then the Chromium browser suite. On a push to `main`, it uploads the tested `out/` as an artifact.
+1. `test` job: dependency audit, unit tests, static export, export security tests, then the Chromium browser suite. On a push to `main` or a `v*` tag, it uploads the tested `out/` as an artifact.
 2. `browsers` job: the same browser suite on WebKit (blocking) and Firefox (informational).
 3. `deploy` job: **only on a push to `main`, and only if `test` and `browsers` passed.** It downloads the exact `out/` that was tested and publishes it with Wrangler, which is pinned in `bun.lock`.
+4. `image` job: on a push to `main` (`latest`, `edge` and `sha-…` tags, so the image follows the site; `latest` and `edge` only if the commit is still the head of `main`, so an older push whose tests finish last cannot move them back) or a `v*` tag (`1.2.3`, `1.2`, `1`; `latest` is left alone), after `test` and `browsers`. It packages the same tested `out/` into the Docker image (nginx), runs `docker/smoke.sh` (pages, pdf.js worker, 404, trailing-slash redirect, security and cache headers), then publishes it for amd64 and arm64 to `ghcr.io/<owner>/cachety` with a build attestation.
+5. `image-source` job: **on pull requests only**, including Dependabot's base-image bumps. It builds the image from source, as `docker build -t cachety .` does, runs the same `docker/smoke.sh`, and pushes nothing. It has the workflow's default read-only permissions.
 
-Pull requests and the weekly audit run never deploy.
+Pull requests and the weekly audit run never deploy or publish an image (pull requests only build one, see `image-source`); a `v*` tag publishes the image but does not redeploy the site.
 
 **Manual publish.** To force a deploy without a new commit (for example after adding the secrets, or after a Cloudflare setting change): GitHub → *Actions* → *CI* → *Run workflow*, pick the `main` branch, keep **Publish** checked, and run. The full test suite runs first, as for a push; untick **Publish** to only run the tests. Manual runs on other branches never deploy.
 
@@ -56,6 +58,15 @@ From then on, every push to `main` that passes the tests is live within a few mi
 ```sh
 bun run deploy     # build, then wrangler pages deploy
 ```
+
+### Docker image (ghcr.io)
+
+The `image` job needs no secret: it pushes with the workflow's own token. Once:
+
+- After the first publish, GitHub → your profile or organisation → *Packages* → `cachety` → *Package settings* → *Change visibility* → **Public**. A new package starts private, so `docker pull` without logging in fails until then.
+- Every push to `main` publishes `latest`, `edge` and `sha-…`, so the README command works from the first publish. Version tags are extra and come from git tags (`git tag v1.2.3 && git push origin v1.2.3` publishes `1.2.3`, `1.2` and `1`); they never move `latest`.
+
+Running it locally: see *Self-hosting* → *With Docker* in the [README](../README.md).
 
 ### Checking a deployment
 
@@ -125,3 +136,5 @@ Then: GitHub → *Settings* → *Pages* → *Source: GitHub Actions*, and add `c
 ## Any other host (Nginx, Apache, your own server)
 
 Serve `out/` with "try `$uri`, `$uri.html`, `$uri/index.html`" resolution. Reproduce the headers from `out/_headers`: the `/*` block applies to everything, and each path-specific block adds that page's CSP. The `<meta>` CSP in each page already keeps the network lock, so the headers mainly add `frame-ancestors`, HSTS and cross-origin isolation.
+
+For local use, the Docker image does this with nginx (`docker/nginx.conf`), with only the fixed headers of the `/*` block that matter on localhost (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Cross-Origin-Opener-Policy`): see the README.

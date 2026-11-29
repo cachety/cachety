@@ -78,6 +78,18 @@ bunx serve out     # of een andere statische bestandsserver
 
 `out/` kun je zo op elke statische host zetten. Elke pagina heeft een eigen Content-Security-Policy in een `<meta>`-tag, dus de netwerkblokkade werkt ook zonder onze HTTP-headers. Voor dezelfde bescherming als cachety.com stel je ook de headers uit `out/_headers` in. Zie [docs/deploy.md](docs/deploy.md) voor Cloudflare Pages, GitHub Pages en andere servers.
 
+### Met Docker
+
+Om Cachety op je eigen computer te draaien, met alleen Docker geïnstalleerd:
+
+```sh
+docker run --rm -p 127.0.0.1:8000:8080 ghcr.io/cachety/cachety
+```
+
+Open daarna http://localhost:8000. Je krijgt de nieuwste `main`, dezelfde code als cachety.com; uitgebrachte versies staan op de [pakketpagina](https://github.com/cachety/cachety/pkgs/container/cachety). De image zelf bouwen: `docker build -t cachety .`
+
+De image is bedoeld voor lokaal gebruik: `127.0.0.1` houdt hem buiten je netwerk. Hij stuurt de vaste beveiligingsheaders (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Cross-Origin-Opener-Policy`), maar niet de Content-Security-Policy-header of HSTS: de CSP in de `<meta>`-tag van elke pagina houdt het netwerkslot toch in stand. Wil je Cachety publiek aanbieden, zet hem dan achter je eigen HTTPS-reverse proxy en stel de headers uit `out/_headers` in.
+
 ## Cachety op je eigen website (partners)
 
 Makelaars, hr-platforms, verenigingen: goedgekeurde websites kunnen de volledige tool op hun eigen pagina's tonen, zodat mensen hun documenten daar meteen van een watermerk voorzien.
