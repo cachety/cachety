@@ -86,9 +86,9 @@ Untuk menjalankan Cachety di komputer Anda sendiri, cukup dengan Docker:
 docker run --rm -p 127.0.0.1:8000:8080 ghcr.io/cachety/cachety
 ```
 
-Lalu buka http://localhost:8000. Gunakan `:edge` untuk versi terbaru dari `main`, atau tag versi seperti `:1.3.0`. Untuk membangun image sendiri: `docker build -t cachety .`
+Lalu buka http://localhost:8000. Anda mendapatkan versi terbaru dari `main`, kode yang sama dengan cachety.com; versi rilis tercantum di [halaman paket](https://github.com/cachety/cachety/pkgs/container/cachety). Untuk membangun image sendiri: `docker build -t cachety .`
 
-Image ini ditujukan untuk penggunaan lokal: `127.0.0.1` menjaganya tetap di luar jaringan Anda, dan image ini menyajikan situs tanpa header keamanan HTTP. Untuk menyajikan Cachety secara publik, letakkan di belakang reverse proxy HTTPS Anda sendiri dan pasang header dari `out/_headers`.
+Image ini ditujukan untuk penggunaan lokal: `127.0.0.1` menjaganya tetap di luar jaringan Anda. Image ini mengirim header keamanan tetap (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Cross-Origin-Opener-Policy`), tetapi tidak mengirim header Content-Security-Policy maupun HSTS: CSP di tag `<meta>` setiap halaman tetap menjaga kunci jaringan. Untuk menyajikan Cachety secara publik, letakkan di belakang reverse proxy HTTPS Anda sendiri dan pasang header dari `out/_headers`.
 
 ## Pasang Cachety di situs Anda (mitra)
 

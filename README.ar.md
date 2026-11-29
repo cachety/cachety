@@ -88,9 +88,9 @@ bunx serve out     # or any static file server
 docker run --rm -p 127.0.0.1:8000:8080 ghcr.io/cachety/cachety
 ```
 
-ثم افتح http://localhost:8000. استخدم `:edge` لأحدث نسخة من `main`، أو وسم إصدار مثل `:1.3.0`. ولبناء الصورة بنفسك: `docker build -t cachety .`
+ثم افتح http://localhost:8000. ستحصل على أحدث نسخة من `main`، وهي الشيفرة نفسها المنشورة على cachety.com؛ أما الإصدارات المنشورة فتجدها في [صفحة الحزمة](https://github.com/cachety/cachety/pkgs/container/cachety). ولبناء الصورة بنفسك: `docker build -t cachety .`
 
-هذه الصورة مخصّصة للاستخدام المحلي: يُبقيها `127.0.0.1` بعيدة عن شبكتك، وهي تقدّم الموقع دون ترويسات أمان HTTP. ولإتاحة Cachety للعموم، ضعها خلف وكيل عكسي HTTPS خاص بك واضبط الترويسات الموجودة في `out/_headers`.
+هذه الصورة مخصّصة للاستخدام المحلي: يُبقيها `127.0.0.1` بعيدة عن شبكتك. وهي ترسل ترويسات الأمان الثابتة (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Cross-Origin-Opener-Policy`)، لكنها لا ترسل ترويسة Content-Security-Policy ولا HSTS: تبقى سياسة CSP الموجودة في وسم `<meta>` في كل صفحة محافظةً على القفل الشبكي. ولإتاحة Cachety للعموم، ضعها خلف وكيل عكسي HTTPS خاص بك واضبط الترويسات الموجودة في `out/_headers`.
 
 ## أضف أداة Cachety إلى موقعك (الشركاء)
 

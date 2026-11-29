@@ -3,9 +3,10 @@
 # Cachety en local : docker run --rm -p 127.0.0.1:8000:8080 ghcr.io/cachety/cachety
 # puis http://localhost:8000. Usage local seulement (voir docker/nginx.conf).
 #
-# Construction depuis les sources : docker build -t cachety .
-# La CI ne reconstruit pas : elle remplace l'étape « site » par l'export déjà
-# testé (--build-context site=./out), comme pour le déploiement.
+# Construction depuis les sources : docker build -t cachety . (vérifiée par
+# la CI sur chaque PR, job image-source). L'image publiée ne reconstruit pas :
+# elle remplace l'étape « site » par l'export déjà testé
+# (--build-context site=./out), comme pour le déploiement.
 #
 # Images épinglées par digest (Dependabot les met à jour).
 

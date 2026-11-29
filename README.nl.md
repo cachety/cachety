@@ -86,9 +86,9 @@ Om Cachety op je eigen computer te draaien, met alleen Docker geïnstalleerd:
 docker run --rm -p 127.0.0.1:8000:8080 ghcr.io/cachety/cachety
 ```
 
-Open daarna http://localhost:8000. Gebruik `:edge` voor de nieuwste `main`, of een versietag zoals `:1.3.0`. De image zelf bouwen: `docker build -t cachety .`
+Open daarna http://localhost:8000. Je krijgt de nieuwste `main`, dezelfde code als cachety.com; uitgebrachte versies staan op de [pakketpagina](https://github.com/cachety/cachety/pkgs/container/cachety). De image zelf bouwen: `docker build -t cachety .`
 
-De image is bedoeld voor lokaal gebruik: `127.0.0.1` houdt hem buiten je netwerk, en hij serveert de site zonder de HTTP-beveiligingsheaders. Wil je Cachety publiek aanbieden, zet hem dan achter je eigen HTTPS-reverse proxy en stel de headers uit `out/_headers` in.
+De image is bedoeld voor lokaal gebruik: `127.0.0.1` houdt hem buiten je netwerk. Hij stuurt de vaste beveiligingsheaders (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Cross-Origin-Opener-Policy`), maar niet de Content-Security-Policy-header of HSTS: de CSP in de `<meta>`-tag van elke pagina houdt het netwerkslot toch in stand. Wil je Cachety publiek aanbieden, zet hem dan achter je eigen HTTPS-reverse proxy en stel de headers uit `out/_headers` in.
 
 ## Cachety op je eigen website (partners)
 

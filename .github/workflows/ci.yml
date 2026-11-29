@@ -3,6 +3,8 @@
 # Sur un push vers main, si tout est vert : déploiement sur Cloudflare Pages
 # de l'export EXACT qui a été testé (artefact), jamais d'un rebuild. Ce même
 # export est publié en image Docker (ghcr.io) sur main et sur les tags v*.
+# Sur une PR, l'image est aussi construite depuis les sources (docker build,
+# comme dans le README), sans publication.
 #
 # Navigateurs : playwright-core est une simple bibliothèque (le runner reste
 # bun:test) ; `bunx playwright-core install --with-deps <navigateur>` peuple
@@ -196,15 +198,17 @@ jobs:
     # Image Docker pour un usage local (docker run -p 8000:8080 …), publiée
     # sur ghcr.io après les suites bloquantes. Elle embarque l'export EXACT
     # qui a été testé : --build-context site=./out remplace l'étape de build
-    # du Dockerfile. Push sur main → « edge » ; tag v1.2.3 → 1.2.3, 1.2, 1,
-    # latest.
+    # du Dockerfile. Push sur main → « latest » et « edge » (cachety.com suit
+    # main, l'image aussi) ; tag v1.2.3 → 1.2.3, 1.2, 1 en plus, sans toucher
+    # à « latest ».
     name: Image Docker (ghcr.io)
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     needs: [test, browsers]
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Une publication à la fois par ref : deux push rapprochés sur main ne
-    # peuvent pas finir dans le désordre et laisser « edge » sur l'ancien.
+    # Une publication à la fois par ref. Cela ne fixe pas l'ordre : les suites
+    # de deux push rapprochés peuvent finir dans le désordre, d'où l'étape
+    # « Tête de main ? » plus bas.
     concurrency:
       group: image-${{ github.ref }}
       cancel-in-progress: false
@@ -227,6 +231,22 @@ jobs:
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
+      # « latest » et « edge » ne vont qu'au commit qui est encore la tête de
+      # main : si les tests d'un push plus récent ont fini avant, sa
+      # publication est déjà passée, et celle-ci ne doit pas la faire reculer
+      # (elle garde son « sha-… »). Les publications étant sérialisées
+      # (concurrency), la dernière à publier « latest » est bien la tête.
+      - name: Tête de main ?
+        id: head
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$head" = "$GITHUB_SHA" ]; then current=true; else current=false; fi
+          echo "main : $head, ce commit : $GITHUB_SHA → latest/edge : $current"
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+
       - name: Étiquettes et métadonnées
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
@@ -236,11 +256,16 @@ jobs:
           DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
         with:
           images: ghcr.io/${{ github.repository }}
+          # « latest » suit main, pas le dernier tag : un tag posé sur un
+          # commit plus ancien ne doit pas le faire reculer.
+          flavor: |
+            latest=false
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=semver,pattern={{major}}
-            type=edge,branch=main
+            type=raw,value=latest,enable=${{ steps.head.outputs.current == 'true' }}
+            type=edge,branch=main,enable=${{ steps.head.outputs.current == 'true' }}
             type=sha
           labels: |
             org.opencontainers.image.title=Cachety
@@ -249,8 +274,7 @@ jobs:
             org.opencontainers.image.title=Cachety
             org.opencontainers.image.licenses=AGPL-3.0-only
 
-      # Avant toute publication : l'image sert bien le site (pages sans
-      # « .html », worker pdf.js en JavaScript, 404).
+      # Avant toute publication : l'image sert bien le site (docker/smoke.sh).
       - name: Image de test (amd64)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -261,22 +285,7 @@ jobs:
           tags: cachety:smoke
 
       - name: Fumée
-        run: |
-          docker run -d --rm --name cachety -p 8080:8080 cachety:smoke
-          trap 'docker stop cachety >/dev/null' EXIT
-          for _ in $(seq 30); do curl -fs -o /dev/null http://127.0.0.1:8080/ && break; sleep 1; done
-          check() { # chemin, statut attendu, type attendu (préfixe)
-            read -r status type < <(curl -s -o /dev/null -w '%{http_code} %{content_type}\n' "http://127.0.0.1:8080$1")
-            echo "$1 → $status $type"
-            [ "$status" = "$2" ] && [[ "$type" == "$3"* ]]
-          }
-          check / 200 text/html
-          check /fr 200 text/html
-          check /en/sign 200 text/html
-          check /pdfjs/pdf.worker.min.mjs 200 text/javascript
-          check /manifest.webmanifest 200 application/manifest+json
-          check /cette-page-nexiste-pas 404 text/html
-          [ "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' http://127.0.0.1:8080/fr/)" = "301 http://127.0.0.1:8080/fr" ]
+        run: docker/smoke.sh cachety:smoke
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -303,3 +312,31 @@ jobs:
           subject-name: ghcr.io/${{ github.repository }}
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
+
+  image-source:
+    # La construction documentée (docker build -t cachety .), que le job
+    # « image » n'exerce pas : il remplace l'étape de build par l'export testé.
+    # Sur chaque PR, dont celles de Dependabot qui relèvent une image de base :
+    # construite depuis les sources, vérifiée, jamais publiée. Permissions par
+    # défaut du workflow (lecture seule).
+    name: Image Docker (depuis les sources)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Construction (amd64)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: cachety:smoke
+
+      - name: Fumée
+        run: docker/smoke.sh cachety:smoke

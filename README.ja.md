@@ -86,9 +86,9 @@ Docker さえあれば、ほかに何もインストールせずに自分のパ�
 docker run --rm -p 127.0.0.1:8000:8080 ghcr.io/cachety/cachety
 ```
 
-そのあと http://localhost:8000 を開いてください。`main` の最新版には `:edge` を、特定のバージョンには `:1.3.0` のようなタグを使います。イメージを自分でビルドするには `docker build -t cachety .` を実行します。
+そのあと http://localhost:8000 を開いてください。`main` の最新版（cachety.com と同じコード）が動きます。公開済みのバージョンは[パッケージページ](https://github.com/cachety/cachety/pkgs/container/cachety)に一覧があります。イメージを自分でビルドするには `docker build -t cachety .` を実行します。
 
-このイメージはローカルでの利用を想定しています。`127.0.0.1` を指定しているのでネットワーク上の他の機器からは見えず、HTTP のセキュリティヘッダーなしでサイトを配信します。Cachety を公開する場合は、ご自身の HTTPS リバースプロキシの後ろに置き、`out/_headers` にあるヘッダーを設定してください。
+このイメージはローカルでの利用を想定しています。`127.0.0.1` を指定しているのでネットワーク上の他の機器からは見えません。固定のセキュリティヘッダー（`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Cross-Origin-Opener-Policy`）は送りますが、Content-Security-Policy ヘッダーと HSTS は送りません。各ページの `<meta>` タグの CSP により、ネットワークの遮断は保たれます。Cachety を公開する場合は、ご自身の HTTPS リバースプロキシの後ろに置き、`out/_headers` にあるヘッダーを設定してください。
 
 ## あなたのサイトに Cachety を埋め込む（パートナー）
 
