@@ -263,25 +263,37 @@ async function watermarkPdf(
       const scale = fitScale(base.width, base.height, RENDER_SCALE);
       const viewport = page.getViewport({ scale, rotation });
 
+      // pdf.js dessine sur un canevas à lui ; nous n'y dessinons jamais.
+      const rendered = document.createElement("canvas");
+      rendered.width = Math.floor(viewport.width);
+      rendered.height = Math.floor(viewport.height);
+      const renderedCtx = rendered.getContext("2d");
+      if (!renderedCtx) throw new Error("canvas_unavailable");
+
+      renderedCtx.fillStyle = "#ffffff";
+      renderedCtx.fillRect(0, 0, rendered.width, rendered.height);
+      await page.render({ canvas: rendered, viewport }).promise;
+      // Défaut de WebKit (vu le 2026-11-19, compris le 2026-11-27 ; WebKit de
+      // Playwright sous Linux, 26.x et 27.2) : après le rendu par pdf.js d'une
+      // page qui contient du texte, le contexte de ce canevas dessine parfois
+      // encore avec la transformation de pdf.js (échelle du rendu, axe vertical
+      // retourné), alors que `getTransform()` annonce l'identité. Les pixels de
+      // la page sont justes ; c'est tout ce que l'on dessine ENSUITE sur ce
+      // contexte qui tombe ailleurs : filigrane retourné et deux fois trop
+      // grand, mais aussi masques et signature déplacés (une zone à cacher
+      // restait lisible). Attendre une tâche ne suffit pas : sous WebKit 27.2,
+      // 3 % des pages après la première restaient fautives (8 % machine
+      // chargée). On reprend donc les pixels sur un canevas neuf, dont le
+      // contexte n'a jamais servi à pdf.js : 0 page fautive sur 500 rendus.
       const canvas = document.createElement("canvas");
-      canvas.width = Math.floor(viewport.width);
-      canvas.height = Math.floor(viewport.height);
+      canvas.width = rendered.width;
+      canvas.height = rendered.height;
       const ctx = canvas.getContext("2d");
       if (!ctx) throw new Error("canvas_unavailable");
-
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      await page.render({ canvas, viewport }).promise;
-      // Contournement d'un défaut de WebKit (constaté le 2026-11-19 avec le
-      // WebKit de Playwright sous Linux) : juste après que pdf.js a dessiné une
-      // page qui contient du texte, un `fillText` sur un autre canevas reprend
-      // parfois la transformation des glyphes de pdf.js. Le filigrane sortait
-      // alors retourné et deux fois trop grand, une fois sur deux sur un PDF de
-      // texte, jamais sur une photo ni un PDF sans texte. `getTransform()` et
-      // `measureText()` ne montrent rien ; remettre la transformation à zéro
-      // ou changer de type de canevas n'y change rien. Une tâche plus tard, le
-      // défaut a disparu (0 rendu fautif sur 72, contre 18 sur 36 sans la
-      // pause). Donc : avant tout texte dessiné par nos soins.
+      ctx.drawImage(rendered, 0, 0);
+      rendered.width = 0;
+      // La copie d'une grande page prend quelques millisecondes : on rend la
+      // main avant de dessiner dessus.
       await nextTask();
       if (signal?.aborted) throw new Error("aborted");
       // Lecture du texte lancée maintenant, attendue en fin de page : le worker

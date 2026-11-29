@@ -102,7 +102,8 @@ Statuses: **next** (planned), **idea** (being considered), **shipped**.
   Android phone, a real rental file uploaded to a real portal with a size
   limit, a 300-page file on an iPhone, and the outputs opened in Acrobat,
   Preview and a phone mail client. Also check on a real iPhone that a
-  watermark on a text PDF is never drawn upside down (`nextTask` in
+  watermark on a text PDF is never drawn upside down and that a hidden area
+  stays hidden on every page (the fresh canvas after pdf.js in
   `lib/watermark.ts`: seen with the test WebKit on Linux, not confirmed on
   Safari), and run the two `curl` checks of `docs/deploy.md` for the
   `/<lang>/:page` header rules.
