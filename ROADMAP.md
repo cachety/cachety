@@ -146,6 +146,29 @@ Statuses: **next** (planned), **idea** (being considered), **shipped**.
 
 ## Shipped
 
+### v1.3.0: Cachety in Docker; hidden areas stay hidden in WebKit (2026-11)
+**Docker image** (contributed by Dario Marcelino, PR #7).
+`docker run --rm -p 127.0.0.1:8000:8080 ghcr.io/cachety/cachety` serves
+Cachety on your own machine with nginx, without privileges. The image holds
+the same tested export as cachety.com: CI publishes it on every push to
+`main` (`latest`, `edge`, `sha-…`) and adds version tags on a `v*` tag, with
+a build attestation. On pull requests, CI builds it from source and runs
+`docker/smoke.sh` without publishing. It is meant for local use: it sends
+the fixed security headers, not the Content-Security-Policy header or HSTS
+(each page's `<meta>` policy still keeps the network lock). See the README
+and `docs/deploy.md`.
+
+**WebKit fix.** After pdf.js rendered a page that contains text, the test
+WebKit sometimes kept drawing on that canvas with pdf.js's transform. What
+Cachety drew next landed elsewhere: the watermark upside down and twice too
+large, and masks and the signature moved, so an area meant to be hidden could
+stay readable. It never touched the first page and was rare (about 1 render
+in 200 with the WebKit tested until now, about 3 pages in 100 with the next
+one). pdf.js now keeps its own canvas and Cachety draws on a fresh one
+(`lib/watermark.ts`); the test renders six masked pages eight times and
+checks the hidden area on each (`e2e/watermark.seam.e2e.ts`). Seen with the
+test WebKit on Linux only; not confirmed on Safari.
+
 ### v1.2.1: the page stays responsive while it works (2026-11)
 Typing the watermark text froze Firefox at every pause: the canvas shadow
 under each row is about a hundred times slower there than in Chromium or
