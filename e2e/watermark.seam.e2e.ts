@@ -701,15 +701,27 @@ describe("masquage (caviardage)", () => {
   );
 });
 
+/** Sous un masque, filigrane compris, chaque canal reste sous cette moyenne (mesuré : 3 à 13 dans les trois moteurs ; page à nu : plus de 200). */
+const MASKED_MAX = 60;
+
 describe("même page, même disposition : même résultat", () => {
-  // Régression : sous WebKit, juste après le rendu par pdf.js d'une page qui
-  // contient du texte, le filigrane sortait une fois sur deux retourné et deux
-  // fois trop grand (lib/watermark.ts, nextTask). Le poids du fichier le trahit :
-  // à disposition fixée, il ne doit pas changer d'un rendu à l'autre.
+  // Régression (WebKit) : après le rendu par pdf.js d'une page qui contient du
+  // texte, ce que l'on dessinait ensuite sur son canevas tombait parfois
+  // ailleurs : filigrane retourné et deux fois trop grand, masque déplacé, donc
+  // zone à cacher restée lisible (lib/watermark.ts : pdf.js garde son canevas,
+  // nous dessinons sur un canevas neuf). Le défaut touche quelques pages sur
+  // cent, jamais la première : d'où six pages et huit rendus, soit 40 pages
+  // exposées. Le poids du fichier le trahit : à disposition fixée, il ne doit
+  // pas changer d'un rendu à l'autre ; et la zone masquée doit être noire sur
+  // chaque page de chaque rendu.
   test(
-    "un PDF de texte rendu huit fois avec la même graine pèse huit fois le même poids",
+    "un PDF de texte masqué, rendu huit fois avec la même graine : même poids, zone masquée à sa place",
     async () => {
-      const b64 = toBase64(await makeTextPdf(2, 70));
+      const PAGES = 6;
+      const b64 = toBase64(await makeTextPdf(PAGES, 70));
+      // La ligne de l'IBAN, au bas de chaque bulletin.
+      const mask: Region = { x: 0.05, y: 0.835, w: 0.33, h: 0.04 };
+      const masks = Object.fromEntries(Array.from({ length: PAGES }, (_, p) => [p, [mask]]));
       const sizes: number[] = [];
       for (let i = 0; i < 8; i++) {
         const res = await runWatermark({
@@ -717,10 +729,17 @@ describe("même page, même disposition : même résultat", () => {
           name: "bulletins.pdf",
           type: "application/pdf",
           text: WATERMARK_TEXT,
-          options: { layoutSeed: 12345 },
+          options: { layoutSeed: 12345, masks },
         });
         if (!res.ok) throw new Error(`watermarkFile a rejeté : ${res.error}`);
         sizes.push(res.size);
+        expect(res.previews.length).toBe(PAGES);
+        for (const [p, preview] of res.previews.entries()) {
+          // Noir sous le filigrane (qui passe par-dessus) ; une zone restée à
+          // nu serait blanche, avec le texte de la page.
+          const { mean } = await inspectRegion(preview, core(mask));
+          expect(Math.max(...mean), `rendu ${i + 1}, page ${p + 1} : ${mean.map(Math.round).join(" ")}`).toBeLessThan(MASKED_MAX);
+        }
       }
       expect(new Set(sizes).size, sizes.join(" ")).toBe(1);
     },
